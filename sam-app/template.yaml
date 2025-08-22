@@ -69,7 +69,6 @@ Resources:
       DBClusterParameterGroupName: data-lake-bi-cluster-v16 #was made by emmanuel
       DBInstanceParameterGroupName: data-lake-bi-instance-v16 #was made by emmanuel
       DBSubnetGroupName: temp-data-lake
-      ManageMasterUserPassword: true
       EnableIAMDatabaseAuthentication: true
       ManageMasterUserPassword: true # master password will be managed by Secrets Manager
       MonitoringInterval: 60 
@@ -100,6 +99,7 @@ Resources:
       DBInstanceClass: db.serverless # or another valid instance class, e.g., db.r6g.large
       Engine: aurora-postgresql
       EngineVersion: "16.6"
+      #DBInstanceIdentifier: data-lake-bi-instance
       StorageEncrypted: true
       AutoMinorVersionUpgrade: true
       PubliclyAccessible: true
