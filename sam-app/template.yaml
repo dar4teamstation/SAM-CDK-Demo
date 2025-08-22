@@ -1,0 +1,61 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  S3 buckets Bronze, Silver, and Gold and IAM role for accessing them
+
+Resources:
+  BronzeBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${AWS::StackName}-leonardo-bronze"
+
+  SilverBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${AWS::StackName}-leonardo-silver"
+
+  GoldBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${AWS::StackName}-leonardo-gold"
+
+  S3AccessRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: "*"
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: S3AccessPolicy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:ListBucket
+                Resource:
+                  - !GetAtt BronzeBucket.Arn
+                  - !GetAtt SilverBucket.Arn
+                  - !GetAtt GoldBucket.Arn
+                  - !Sub "${BronzeBucket.Arn}/*"
+                  - !Sub "${SilverBucket.Arn}/*"
+                  - !Sub "${GoldBucket.Arn}/*"
+
+Outputs:
+  BronzeBucketName:
+    Description: S3 Bucket name for Output
+    Value: !Ref BronzeBucket
+  SilverBucketName:
+    Description: S3 Bucket name for Destry
+    Value: !Ref SilverBucket
+  GoldBucketName:
+    Description: S3 Bucket name for Pats
+    Value: !Ref GoldBucket
+  S3AccessRoleArn:
+    Description: IAM Role ARN for accessing all 3 buckets
+    Value: !GetAtt S3AccessRole.Arn
