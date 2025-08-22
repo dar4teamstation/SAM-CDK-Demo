@@ -1,7 +1,12 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >
-  S3 buckets Bronze, Silver, and Gold and IAM role for accessing them
+  S3 buckets Bronze, Silver, and Gold and IAM role for accessing them, plus Aurora PostgreSQL 16 with Secrets Manager auto-rotation
+
+Parameters:
+  THEZONE:
+    Type: String
+    Default: us-west-2b
 
 Resources:
   BronzeBucket:
@@ -9,15 +14,18 @@ Resources:
     Properties:
       BucketName: !Sub "${AWS::StackName}-leonardo-bronze"
 
+
   SilverBucket:
     Type: AWS::S3::Bucket
     Properties:
       BucketName: !Sub "${AWS::StackName}-leonardo-silver"
 
+
   GoldBucket:
     Type: AWS::S3::Bucket
     Properties:
       BucketName: !Sub "${AWS::StackName}-leonardo-gold"
+
 
   S3AccessRole:
     Type: AWS::IAM::Role
@@ -46,6 +54,70 @@ Resources:
                   - !Sub "${SilverBucket.Arn}/*"
                   - !Sub "${GoldBucket.Arn}/*"
 
+
+  # AuroraDBSubnetGroup:
+  #   Type: AWS::RDS::DBSubnetGroup
+  #   Properties:
+  #     DBSubnetGroupDescription: Subnet group for Aurora PostgreSQL
+  #     SubnetIds: []  # TODO: Add your subnet IDs here
+
+
+  DataWarehouseAuroraPostgres16Cluster:
+    Type: AWS::RDS::DBCluster
+    Properties:
+      DBClusterIdentifier: test-data-lake-bi-instance
+      DBClusterParameterGroupName: data-lake-bi-cluster-v16 #was made by emmanuel
+      DBInstanceParameterGroupName: data-lake-bi-instance-v16 #was made by emmanuel
+      DBSubnetGroupName: temp-data-lake
+      ManageMasterUserPassword: true
+      EnableIAMDatabaseAuthentication: true
+      ManageMasterUserPassword: true # master password will be managed by Secrets Manager
+      MonitoringInterval: 60 
+      MonitoringRoleArn: arn:aws:iam::952040434312:role/rds-monitoring-role # not sure were this comes from
+      PerformanceInsightsEnabled: true
+      Engine: aurora-postgresql
+      EngineVersion: "16.6"
+      AutoMinorVersionUpgrade: true
+      AvailabilityZones: [!Ref THEZONE]
+      #VpcSecurityGroupIds: []  # TODO: Add your security group IDs here
+      StorageEncrypted: true
+      BackupRetentionPeriod: 7
+      DatabaseName: reportingdb
+      MasterUsername: devops
+      ServerlessV2ScalingConfiguration:
+        MaxCapacity: 32
+        MinCapacity: 0
+        SecondsUntilAutoPause: 600 # 10 minutes
+      Tags: [{
+        "Key": "environment",
+        "Value": "test-data-lake-bi-instance"}]
+
+
+  DataWarehouseAuroraPostgres16Instance:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBClusterIdentifier: !Ref DataWarehouseAuroraPostgres16Cluster
+      DBInstanceClass: db.serverless # or another valid instance class, e.g., db.r6g.large
+      Engine: aurora-postgresql
+      EngineVersion: "16.6"
+      StorageEncrypted: true
+      AutoMinorVersionUpgrade: true
+      PubliclyAccessible: true
+      DBParameterGroupName: data-lake-bi-instance-v16 # optional, if you want to override
+      Tags:
+        - Key: environment
+          Value: test-data-lake-bi-instance
+
+
+  # AuroraSecretRotationSchedule:
+  #   Type: AWS::SecretsManager::RotationSchedule
+  #   Properties:
+  #     SecretId: !Ref AuroraDBSecret
+  #     RotationLambdaARN: <ROTATION_LAMBDA_ARN>  # TODO: Provide the ARN of the rotation Lambda
+  #     RotationRules:
+  #       AutomaticallyAfterDays: 30
+
+
 Outputs:
   BronzeBucketName:
     Description: S3 Bucket name for Output
@@ -59,3 +131,9 @@ Outputs:
   S3AccessRoleArn:
     Description: IAM Role ARN for accessing all 3 buckets
     Value: !GetAtt S3AccessRole.Arn
+  DataWarehouseAuroraPostgres16ClusterArn:
+    Description: ARN of the Aurora DB cluster
+    Value: !GetAtt DataWarehouseAuroraPostgres16Cluster.DBClusterArn
+  AuroraDBEndpoint:
+    Description: ARN of the Aurora DB instance
+    Value: !GetAtt DataWarehouseAuroraPostgres16Instance.DBInstanceArn

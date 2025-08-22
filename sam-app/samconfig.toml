@@ -16,6 +16,11 @@ lint = true
 capabilities = "CAPABILITY_IAM"
 confirm_changeset = true
 resolve_s3 = true
+stack_name = "sam-test-s3"
+s3_prefix = "sam-test-s3"
+region = "us-west-2"
+image_repositories = []
+parameter_overrides = "THEZONE=\"us-west-2b\""
 
 [default.package.parameters]
 resolve_s3 = true
